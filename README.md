@@ -8,5 +8,5 @@ I did not run the publishing step against GitHub, because the feature is a previ
 
 ```bash
 docker run --rm -v "$PWD:/src" mcr.microsoft.com/dotnet/sdk:10.0 \
-  bash -c "cp -r /src /w && cd /w && test/run.sh"
+  bash -c "cp -r /src /w && cd /w && bash test/run.sh"
 ```
