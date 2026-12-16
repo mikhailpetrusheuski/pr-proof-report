@@ -1,0 +1,47 @@
+name: PR proof
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Build the report from real results
+        id: report
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: scripts/make-proof.sh "$HEAD_SHA" "$BASE_SHA" pr-proof.md
+        continue-on-error: true
+
+      - name: Publish PR artifact
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh extension install github/gh-pr-artifact
+          gh pr-artifact publish "$PR_URL" \
+            --name dotnet-verification \
+            --body-file pr-proof.md \
+            --commit "$HEAD_SHA"
+
+      - name: Fail the job when a check failed
+        if: steps.report.outcome == 'failure'
+        run: exit 1
